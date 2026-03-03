@@ -1,0 +1,54 @@
+version: "3.9"
+
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:password@db:5432/voice_companion
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/app           # mount entire project for --reload in dev
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    restart: unless-stopped
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: voice_companion
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    # Optional now, required for multi-instance horizontal scaling
+    # (distributed call_manager state, rate limiting)
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    command: http app:8000 --authtoken ${NGROK_AUTHTOKEN:-}
+    ports:
+      - "4040:4040"   # ngrok inspector UI at http://localhost:4040
+    depends_on:
+      - app
+    profiles:
+      - dev            # only start with: docker-compose --profile dev up
+
+volumes:
+  postgres_data:

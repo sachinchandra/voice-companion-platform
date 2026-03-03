@@ -1,0 +1,80 @@
+##############################################################################
+# Render Infrastructure-as-Code
+# Deploy: Connect this repo on https://render.com → New Blueprint
+##############################################################################
+
+services:
+  # ── Web service (FastAPI + Pipecat) ───────────────────────────────────────
+  - type: web
+    name: voice-companion-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter          # upgrade to standard for production WebSocket load
+    region: oregon         # choose region closest to your users
+    branch: main
+
+    # Health check — Render uses this to know the service is ready
+    healthCheckPath: /health
+
+    # Environment variables — set SECRET values in Render dashboard, not here
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+
+      - key: PUBLIC_HOST
+        fromService:
+          type: web
+          name: voice-companion-api
+          property: host
+
+      - key: DATABASE_URL
+        fromDatabase:
+          name: voice-companion-db
+          property: connectionString
+          # Render provides asyncpg-compatible URL; we need to ensure the
+          # postgresql+asyncpg:// prefix. Use the internal URL for low latency.
+
+      # ── Set these manually in Render Dashboard → Environment ──────────────
+      - key: SECRET_KEY
+        sync: false
+
+      - key: TELNYX_API_KEY
+        sync: false
+
+      - key: TELNYX_PUBLIC_KEY
+        sync: false
+
+      - key: DEEPGRAM_API_KEY
+        sync: false
+
+      - key: ANTHROPIC_API_KEY
+        sync: false
+
+      - key: ELEVENLABS_API_KEY
+        sync: false
+
+      - key: STRIPE_SECRET_KEY
+        sync: false
+
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+
+      - key: STRIPE_BASIC_PRICE_ID
+        sync: false
+
+      - key: STRIPE_UNLIMITED_PRICE_ID
+        sync: false
+
+      - key: ADMIN_JWT_SECRET
+        sync: false
+
+    autoDeploy: true    # auto-redeploy on git push to main
+
+  # ── PostgreSQL database ───────────────────────────────────────────────────
+databases:
+  - name: voice-companion-db
+    plan: starter         # upgrade to standard for production
+    region: oregon        # must match service region
+    databaseName: voice_companion
+    user: voice_companion
